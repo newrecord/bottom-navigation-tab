@@ -1,6 +1,13 @@
-import React, { useCallback, useMemo } from 'react';
-import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
+} from 'react-native';
 import { BottomNavigationItem } from './BottomNavigationItem';
+import { BottomNavigationTooltip } from './BottomNavigationTooltip';
 import { useControlledKey } from './hooks/useControlledKey';
 import type { BottomNavigationTabProps, BottomTabItem } from './types';
 import {
@@ -32,12 +39,19 @@ export function BottomNavigationTab({
   items,
   margin,
   onChange,
+  onTooltipCloseRequest,
+  onTooltipPress,
   padding,
   radius,
   style,
   testID,
+  tooltip = null,
 }: BottomNavigationTabProps) {
   validateItems(items);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [itemLayouts, setItemLayouts] = useState<
+    Record<string, LayoutRectangle | undefined>
+  >({});
 
   const { controlled, currentKey, setInternalKey } = useControlledKey({
     activeKey,
@@ -45,16 +59,48 @@ export function BottomNavigationTab({
     items,
   });
 
+  const rootStyle = useMemo(
+    () => [styles.root, edgeInsetsToStyle('margin', margin)],
+    [margin],
+  );
+
   const containerStyle = useMemo(
     () => [
       styles.container,
       { backgroundColor },
       edgeInsetsToStyle('padding', padding),
-      edgeInsetsToStyle('margin', margin),
       cornerRadiusToStyle(radius),
       style,
     ],
-    [backgroundColor, margin, padding, radius, style],
+    [backgroundColor, padding, radius, style],
+  );
+
+  const handleContainerLayout = useCallback((event: LayoutChangeEvent) => {
+    setContainerWidth(event.nativeEvent.layout.width);
+  }, []);
+
+  const handleItemLayout = useCallback(
+    (key: string, _index: number, layout: LayoutRectangle) => {
+      setItemLayouts((prev) => {
+        const previous = prev[key];
+
+        if (
+          previous &&
+          previous.x === layout.x &&
+          previous.y === layout.y &&
+          previous.width === layout.width &&
+          previous.height === layout.height
+        ) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          [key]: layout,
+        };
+      });
+    },
+    [],
   );
 
   const handleSelect = useCallback(
@@ -73,34 +119,47 @@ export function BottomNavigationTab({
   );
 
   return (
-    <View
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="tablist"
-      style={containerStyle}
-      testID={testID}
-    >
-      {items.map((item, index) => (
-        <BottomNavigationItem
-          active={item.key === currentKey}
-          animation={animation}
-          doublePressDelay={doublePressDelay}
-          globalStyles={{
-            activeIconStyle,
-            activeItemStyle,
-            activeTextStyle,
-            inactiveIconStyle,
-            inactiveItemStyle,
-            inactiveTextStyle,
-            itemStyle,
-          }}
-          iconSize={iconSize}
-          iconTextGap={iconTextGap}
-          index={index}
-          item={item}
-          key={item.key}
-          onSelect={handleSelect}
-        />
-      ))}
+    <View style={rootStyle}>
+      <BottomNavigationTooltip
+        containerWidth={containerWidth}
+        itemLayouts={itemLayouts}
+        items={items}
+        onCloseRequest={onTooltipCloseRequest}
+        onPress={onTooltipPress}
+        tooltip={tooltip}
+      />
+
+      <View
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="tablist"
+        onLayout={handleContainerLayout}
+        style={containerStyle}
+        testID={testID}
+      >
+        {items.map((item, index) => (
+          <BottomNavigationItem
+            active={item.key === currentKey}
+            animation={animation}
+            doublePressDelay={doublePressDelay}
+            globalStyles={{
+              activeIconStyle,
+              activeItemStyle,
+              activeTextStyle,
+              inactiveIconStyle,
+              inactiveItemStyle,
+              inactiveTextStyle,
+              itemStyle,
+            }}
+            iconSize={iconSize}
+            iconTextGap={iconTextGap}
+            index={index}
+            item={item}
+            key={item.key}
+            onLayout={handleItemLayout}
+            onSelect={handleSelect}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -110,6 +169,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    overflow: 'hidden',
+    overflow: 'visible',
+  },
+  root: {
+    overflow: 'visible',
+    position: 'relative',
   },
 });

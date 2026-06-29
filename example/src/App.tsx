@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Pressable,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -10,10 +11,12 @@ import {
 import {
   BottomNavigationTab,
   type BottomTabItem,
+  type BottomTabTooltipState,
 } from 'react-native-bottom-navigation-tab';
 import {
   CalendarIcon,
   ChatIcon,
+  CloseIcon,
   HomeIcon,
   SearchIcon,
   SettingsIcon,
@@ -41,8 +44,26 @@ const svgIcons = {
   chat: { type: 'svg' as const, component: ChatIcon },
   user: { type: 'svg' as const, component: UserIcon },
   settings: { type: 'svg' as const, component: SettingsIcon },
+  close: { type: 'svg' as const, component: CloseIcon },
   spark: { type: 'svg' as const, component: SparkIcon },
   calendar: { type: 'svg' as const, component: CalendarIcon },
+};
+
+type TooltipCaseKey =
+  | 'promo'
+  | 'close'
+  | 'auto'
+  | 'first'
+  | 'last'
+  | 'offset'
+  | 'margin'
+  | 'hidden';
+
+type TooltipCase = {
+  description: string;
+  label: string;
+  status: string;
+  tooltip: BottomTabTooltipState | null;
 };
 
 export default function App() {
@@ -50,6 +71,9 @@ export default function App() {
   const [compactKey, setCompactKey] = useState('search');
   const [textKey, setTextKey] = useState('today');
   const [animatedKey, setAnimatedKey] = useState('spark');
+  const [tooltipActiveKey, setTooltipActiveKey] = useState('promo');
+  const [tooltipCaseKey, setTooltipCaseKey] = useState<TooltipCaseKey>('promo');
+  const [tooltipNonce, setTooltipNonce] = useState(0);
 
   const primaryItems = useMemo<BottomTabItem[]>(
     () => [
@@ -159,6 +183,192 @@ export default function App() {
     [],
   );
 
+  const tooltipItems = useMemo<BottomTabItem[]>(
+    () => [
+      {
+        key: 'home',
+        label: '홈',
+        icon: svgIcons.home,
+      },
+      {
+        key: 'promo',
+        label: '혜택',
+        icon: svgIcons.spark,
+        redDot: {
+          color: '#DB2777',
+          size: 9,
+        },
+      },
+      {
+        key: 'chat',
+        label: '채팅',
+        icon: svgIcons.chat,
+      },
+      {
+        key: 'profile',
+        label: '프로필',
+        icon: svgIcons.user,
+      },
+      {
+        key: 'settings',
+        label: '설정',
+        icon: svgIcons.settings,
+      },
+    ],
+    [],
+  );
+
+  const tooltipCases = useMemo<Record<TooltipCaseKey, TooltipCase>>(
+    () => ({
+      auto: {
+        description: '프로필 탭 위에 표시되고 2.5초 후 부모 state에서 닫힙니다.',
+        label: '자동 닫힘',
+        status: '2.5초 후 자동 닫힘',
+        tooltip: {
+          anchorKey: 'profile',
+          animation: 'slideUp',
+          autoCloseMs: 2500,
+          backgroundColor: '#4338CA',
+          text: '{{2.5초}} 후 자동으로 닫혀요',
+          testID: 'auto-tooltip',
+        },
+      },
+      close: {
+        description: '채팅 탭 위 툴팁의 닫기 아이콘을 누르면 closeButton reason이 전달됩니다.',
+        label: '닫기 버튼',
+        status: '닫기 아이콘으로 닫기',
+        tooltip: {
+          anchorKey: 'chat',
+          backgroundColor: '#0F766E',
+          closeButton: {
+            accessibilityLabel: '프로모션 툴팁 닫기',
+            color: '#CCFBF1',
+            icon: svgIcons.close,
+            size: 15,
+          },
+          highlightTextStyle: { color: '#A7F3D0' },
+          text: '읽지 않은 {{새 메시지}} 확인',
+          testID: 'close-tooltip',
+        },
+      },
+      first: {
+        description: 'margin 0을 적용해 첫 번째 탭에서는 말풍선이 왼쪽에 딱 붙을 수 있습니다.',
+        label: '첫 탭',
+        status: 'margin 0 + 홈 중앙 정렬',
+        tooltip: {
+          anchorKey: 'home',
+          animation: 'fade',
+          backgroundColor: '#7C2D12',
+          edge: {
+            height: 10,
+            width: 20,
+          },
+          margin: 0,
+          text: '왼쪽 끝에서도 {{밖으로 나가지 않고 왼쪽에 딱 붙어요}}',
+          testID: 'first-edge-tooltip',
+        },
+      },
+      hidden: {
+        description: 'tooltip prop을 null로 넘겨 숨긴 상태입니다.',
+        label: '숨김',
+        status: '툴팁 숨김',
+        tooltip: null,
+      },
+      last: {
+        description: 'margin 0을 적용해 마지막 탭에서는 말풍선이 오른쪽에 딱 붙을 수 있습니다.',
+        label: '마지막 탭',
+        status: 'margin 0 + 설정 중앙 정렬',
+        tooltip: {
+          anchorKey: 'settings',
+          animation: 'fade',
+          backgroundColor: '#581C87',
+          edge: {
+            height: 11,
+            width: 22,
+          },
+          radius: {
+            bottomLeft: 10,
+            bottomRight: 16,
+            topLeft: 16,
+            topRight: 10,
+          },
+          margin: 0,
+          text: '오른쪽 끝에서도 {{밖으로 나가지 않고 오른쪽 끝에 딱 붙어요}}',
+          testID: 'last-edge-tooltip',
+        },
+      },
+      margin: {
+        description: '좌우 margin을 크게 줘도 edge는 홈 탭 중앙 위치를 유지합니다.',
+        label: '마진 적용',
+        status: 'margin horizontal 28',
+        tooltip: {
+          anchorKey: 'home',
+          animation: 'fade',
+          backgroundColor: '#1D4ED8',
+          margin: {
+            horizontal: 28,
+          },
+          text: '마진이 적용돼도 {{꼬리는 홈 중앙}}을 그대로 가리켜요',
+          testID: 'margin-tooltip',
+        },
+      },
+      offset: {
+        description: 'edge의 width와 height를 키워도 tail은 혜택 탭 중앙을 가리킵니다.',
+        label: '엣지 조정',
+        status: 'edge width/height 조정',
+        tooltip: {
+          anchorKey: 'promo',
+          animation: 'fade',
+          backgroundColor: '#0F172A',
+          edge: {
+            color: '#0F172A',
+            height: 12,
+            width: 26,
+          },
+          highlightTextStyle: { color: '#93C5FD' },
+          text: '넓고 높은 엣지도 {{중앙을 가리켜요}}',
+          testID: 'offset-tooltip',
+        },
+      },
+      promo: {
+        description: '혜택 탭 위에 기본 툴팁을 표시하고 {{}} 강조 텍스트를 확인합니다.',
+        label: '프로모션',
+        status: '강조 텍스트 표시',
+        tooltip: {
+          anchorKey: 'promo',
+          animation: 'scale',
+          backgroundColor: '#111827',
+          highlightTextStyle: { color: '#FDE047' },
+          text: '{{5만원}} 할인 + 추가 {{10%}}',
+          testID: 'promo-tooltip',
+        },
+      },
+    }),
+    [],
+  );
+
+  const selectedTooltipCase = tooltipCases[tooltipCaseKey];
+  const tooltip = useMemo(() => {
+    if (!selectedTooltipCase.tooltip) {
+      return null;
+    }
+
+    return {
+      ...selectedTooltipCase.tooltip,
+    };
+  }, [selectedTooltipCase, tooltipNonce]);
+
+  const selectTooltipCase = (key: TooltipCaseKey) => {
+    const nextCase = tooltipCases[key];
+
+    setTooltipCaseKey(key);
+    setTooltipNonce((value) => value + 1);
+
+    if (nextCase.tooltip) {
+      setTooltipActiveKey(nextCase.tooltip.anchorKey);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
@@ -168,14 +378,14 @@ export default function App() {
       >
         <View style={styles.header}>
           <Text style={styles.title}>Bottom Navigation Tab</Text>
-          <Text style={styles.subtitle}>Expo 56 sample variants</Text>
+          <Text style={styles.subtitle}>Expo 56 샘플 케이스</Text>
         </View>
 
         <ExampleSection
           accent="#2563EB"
           activeKey={primaryKey}
-          description="5 items, SVG icons, red dot, active/inactive tint"
-          title="Default App Bar"
+          description="5개 탭, SVG 아이콘, 레드닷, active/inactive 색상"
+          title="기본 앱 바"
         >
           <BottomNavigationTab
             activeIconStyle={{ tintColor: '#2563EB' }}
@@ -194,8 +404,8 @@ export default function App() {
         <ExampleSection
           accent="#0F766E"
           activeKey={compactKey}
-          description="Icon only, PNG/WebP data images, compact radius"
-          title="Compact Icon Bar"
+          description="아이콘만 표시, PNG/WebP 이미지, 작은 radius"
+          title="컴팩트 아이콘 바"
         >
           <BottomNavigationTab
             activeIconStyle={{ tintColor: '#0F766E' }}
@@ -219,8 +429,8 @@ export default function App() {
         <ExampleSection
           accent="#7C2D12"
           activeKey={textKey}
-          description="Text only, wider spacing, no icon dependency"
-          title="Text Segments"
+          description="아이콘 없이 텍스트만 표시하는 세그먼트 형태"
+          title="텍스트 세그먼트"
         >
           <BottomNavigationTab
             activeItemStyle={styles.textActiveItem}
@@ -240,8 +450,8 @@ export default function App() {
         <ExampleSection
           accent="#9333EA"
           activeKey={animatedKey}
-          description="Bounce animation, custom red dot size, rounded container"
-          title="Animated Notification Bar"
+          description="bounce 애니메이션, 커스텀 레드닷, 둥근 컨테이너"
+          title="알림 애니메이션 바"
         >
           <BottomNavigationTab
             activeIconStyle={{ tintColor: '#9333EA' }}
@@ -271,6 +481,81 @@ export default function App() {
               topRight: 28,
             }}
           />
+        </ExampleSection>
+
+        <ExampleSection
+          accent="#DB2777"
+          activeKey={tooltip ? tooltip.anchorKey : '숨김'}
+          description="별도 state로 제어하는 말풍선 툴팁 케이스"
+          title="툴팁 쇼케이스"
+        >
+          <View style={styles.tooltipGuide}>
+            <Text style={styles.tooltipGuideTitle}>{selectedTooltipCase.label}</Text>
+            <Text style={styles.tooltipGuideDescription}>
+              {selectedTooltipCase.description}
+            </Text>
+            <Text style={styles.tooltipGuideStatus}>
+              상태: {selectedTooltipCase.status}
+            </Text>
+          </View>
+
+          <View style={styles.tooltipControls}>
+            {([
+              'promo',
+              'close',
+              'auto',
+              'first',
+              'last',
+              'offset',
+              'margin',
+              'hidden',
+            ] as const).map(
+              (key) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: tooltipCaseKey === key }}
+                  key={key}
+                  onPress={() => selectTooltipCase(key)}
+                  style={[
+                    styles.tooltipControl,
+                    tooltipCaseKey === key && styles.tooltipControlActive,
+                  ]}
+                  testID={`tooltip-case-${key}`}
+                >
+                  <Text
+                    style={[
+                      styles.tooltipControlText,
+                      tooltipCaseKey === key && styles.tooltipControlTextActive,
+                    ]}
+                  >
+                    {tooltipCases[key].label}
+                  </Text>
+                </Pressable>
+              ),
+            )}
+          </View>
+
+          <View style={styles.tooltipBarSlot}>
+            <BottomNavigationTab
+              activeIconStyle={{ tintColor: '#DB2777' }}
+              activeKey={tooltipActiveKey}
+              activeTextStyle={{ color: '#BE185D', fontWeight: '800' }}
+              backgroundColor="#FDF2F8"
+              inactiveIconStyle={{ tintColor: '#9D174D' }}
+              inactiveTextStyle={{ color: '#9D174D' }}
+              items={tooltipItems}
+              onChange={setTooltipActiveKey}
+              onTooltipCloseRequest={() => {
+                setTooltipCaseKey('hidden');
+              }}
+              onTooltipPress={(payload) => {
+                console.log('tooltip press', payload.tooltip.anchorKey);
+              }}
+              padding={{ bottom: 10, horizontal: 8, top: 10 }}
+              radius={24}
+              tooltip={tooltip}
+            />
+          </View>
         </ExampleSection>
       </ScrollView>
     </SafeAreaView>
@@ -375,6 +660,64 @@ const styles = StyleSheet.create({
   title: {
     color: '#0F172A',
     fontSize: 28,
+    fontWeight: '900',
+  },
+  tooltipBarSlot: {
+    marginTop: 72,
+  },
+  tooltipControl: {
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+    borderRadius: 8,
+    borderWidth: 1,
+    flexGrow: 1,
+    minHeight: 34,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  tooltipControlActive: {
+    backgroundColor: '#DB2777',
+    borderColor: '#DB2777',
+  },
+  tooltipControlText: {
+    color: '#475569',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  tooltipControlTextActive: {
+    color: '#FFFFFF',
+  },
+  tooltipControls: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 12,
+  },
+  tooltipGuide: {
+    backgroundColor: '#FFF1F2',
+    borderColor: '#FBCFE8',
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 12,
+    marginHorizontal: 12,
+    padding: 12,
+  },
+  tooltipGuideDescription: {
+    color: '#475569',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  tooltipGuideStatus: {
+    color: '#BE185D',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 8,
+  },
+  tooltipGuideTitle: {
+    color: '#9D174D',
+    fontSize: 14,
     fontWeight: '900',
   },
 });

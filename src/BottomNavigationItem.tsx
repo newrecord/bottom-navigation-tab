@@ -7,6 +7,8 @@ import {
   View,
   type GestureResponderEvent,
   type ImageStyle,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
   type StyleProp,
 } from 'react-native';
 import { useTabAnimation } from './hooks/useTabAnimation';
@@ -42,6 +44,7 @@ type BottomNavigationItemProps = {
   iconTextGap: number;
   index: number;
   item: BottomTabItem;
+  onLayout?: (key: string, index: number, layout: LayoutRectangle) => void;
   onSelect: (
     item: BottomTabItem,
     index: number,
@@ -58,6 +61,7 @@ export function BottomNavigationItem({
   iconTextGap,
   index,
   item,
+  onLayout,
   onSelect,
 }: BottomNavigationItemProps) {
   const lastPressAtRef = useRef(0);
@@ -101,6 +105,14 @@ export function BottomNavigationItem({
     [index, item],
   );
 
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      item.pressableProps?.onLayout?.(event);
+      onLayout?.(item.key, index, event.nativeEvent.layout);
+    },
+    [index, item, onLayout],
+  );
+
   return (
     <Pressable
       accessibilityLabel={item.accessibilityLabel ?? item.label}
@@ -109,6 +121,7 @@ export function BottomNavigationItem({
       disabled={item.disabled}
       testID={item.testID}
       {...item.pressableProps}
+      onLayout={handleLayout}
       onLongPress={handleLongPress}
       onPress={handlePress}
       style={({ pressed }) => [

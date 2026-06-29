@@ -9,6 +9,7 @@ React Native와 Expo 앱에서 사용할 수 있는 유연한 Bottom Navigation 
 - padding, margin, corner radius, background color
 - press, long press, double press callback
 - red dot notification
+- controlled promotion tooltip
 - optional tab selection animation
 
 자세한 사용법은 [docs/USAGE.md](./docs/USAGE.md)를 확인하세요.

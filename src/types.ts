@@ -67,6 +67,28 @@ export type BottomTabIconSource =
       render: (state: BottomTabRenderState) => ReactNode;
     };
 
+export type BottomTabTooltipCloseIconRenderState = {
+  anchorIndex: number;
+  anchorItem: BottomTabItem;
+  color?: string;
+  size: number;
+  tooltip: BottomTabTooltipState;
+};
+
+export type BottomTabTooltipCloseIconSource =
+  | {
+      type: 'image';
+      source: ImageSourcePropType;
+    }
+  | {
+      type: 'svg';
+      component: ComponentType<SvgLikeIconProps>;
+    }
+  | {
+      type: 'custom';
+      render: (state: BottomTabTooltipCloseIconRenderState) => ReactNode;
+    };
+
 export type BottomTabInteractionHandler = (
   item: BottomTabItem,
   index: number,
@@ -137,6 +159,71 @@ export type BottomTabAnimationConfig =
       inactive?: BottomTabAnimationPreset;
     };
 
+export type BottomTabTooltipAnimationPreset =
+  | 'fade'
+  | 'scale'
+  | 'slideUp'
+  | {
+      duration?: number;
+      opacity?: number;
+      scale?: number;
+      translateY?: number;
+    };
+
+export type BottomTabTooltipAnimationConfig =
+  | 'none'
+  | BottomTabTooltipAnimationPreset
+  | {
+      enter?: BottomTabTooltipAnimationPreset;
+      exit?: BottomTabTooltipAnimationPreset;
+    };
+
+export type BottomTabTooltipState = {
+  anchorKey: string;
+  text: string;
+  backgroundColor?: string;
+  radius?: CornerRadius;
+  gap?: number;
+  margin?: EdgeInsets;
+  edge?: {
+    width?: number;
+    height?: number;
+    offsetX?: number;
+    color?: string;
+  };
+  textStyle?: StyleProp<TextStyle>;
+  highlightTextStyle?: StyleProp<TextStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
+  closeButton?:
+    | boolean
+    | {
+        color?: string;
+        icon?: BottomTabTooltipCloseIconSource;
+        iconStyle?: StyleProp<ImageStyle>;
+        size?: number;
+        accessibilityLabel?: string;
+      };
+  autoCloseMs?: number;
+  animation?: BottomTabTooltipAnimationConfig;
+  testID?: string;
+};
+
+export type BottomTabTooltipCloseReason = 'closeButton' | 'autoClose';
+
+export type BottomTabTooltipClosePayload = {
+  anchorIndex: number;
+  anchorItem: BottomTabItem;
+  reason: BottomTabTooltipCloseReason;
+  tooltip: BottomTabTooltipState;
+};
+
+export type BottomTabTooltipPressPayload = {
+  anchorIndex: number;
+  anchorItem: BottomTabItem;
+  event: GestureResponderEvent;
+  tooltip: BottomTabTooltipState;
+};
+
 export type BottomNavigationTabProps = {
   items: readonly BottomTabItem[];
   activeKey?: string;
@@ -156,6 +243,9 @@ export type BottomNavigationTabProps = {
   activeItemStyle?: StyleProp<ViewStyle>;
   inactiveItemStyle?: StyleProp<ViewStyle>;
   animation?: BottomTabAnimationConfig;
+  tooltip?: BottomTabTooltipState | null;
+  onTooltipPress?: (payload: BottomTabTooltipPressPayload) => void;
+  onTooltipCloseRequest?: (payload: BottomTabTooltipClosePayload) => void;
   doublePressDelay?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;

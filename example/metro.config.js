@@ -25,6 +25,17 @@ config.resolver.blockList = [
   ...(Array.isArray(config.resolver.blockList) ? config.resolver.blockList : []),
   ...rootModulesToBlock,
 ];
+config.resolver.resolverMainFields = ['react-native', 'browser', 'main'];
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'react-native-bottom-navigation-tab') {
+    return {
+      filePath: path.join(workspaceRoot, 'src/index.ts'),
+      type: 'sourceFile',
+    };
+  }
+
+  return context.resolveRequest(context, moduleName, platform);
+};
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),

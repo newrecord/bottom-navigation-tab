@@ -355,6 +355,159 @@ const items = [
 }
 ```
 
+## Tooltip
+
+Tooltip은 tab item을 강조하는 말풍선 UI입니다. `redDot`은 item 상태에 남겨두고, tooltip 노출은 `tooltip` prop으로 별도 controlled state에서 관리합니다.
+
+```tsx
+import { useState } from 'react';
+import {
+  BottomNavigationTab,
+  type BottomTabTooltipState,
+} from 'react-native-bottom-navigation-tab';
+
+const [tooltip, setTooltip] = useState<BottomTabTooltipState | null>({
+  anchorKey: 'promo',
+  text: '{{5만원}}할인(추가{{10%}}할인)',
+  backgroundColor: '#111827',
+  animation: 'scale',
+  testID: 'promo-tooltip',
+});
+
+<BottomNavigationTab
+  items={items}
+  tooltip={tooltip}
+  onTooltipPress={({ tooltip }) => {
+    console.log('tooltip press', tooltip.anchorKey);
+  }}
+  onTooltipCloseRequest={() => {
+    setTooltip(null);
+  }}
+/>;
+```
+
+기본 위치는 `anchorKey`에 해당하는 tab item의 상단 중앙입니다. 첫 번째/마지막 tab처럼 가장자리 anchor에 붙어도 tooltip body는 navigation container 밖으로 나가지 않으며, edge는 anchor 중앙을 계속 가리킵니다. 기본 좌우 `margin`은 `4`입니다. `margin: 0`을 주면 tooltip body가 navigation container의 왼쪽/오른쪽 가장자리에 딱 붙을 수 있습니다. margin은 body의 clamp 범위에만 영향을 주며, edge의 위치는 계속 anchor 중앙을 기준으로 계산됩니다. 기본 `gap`은 `0`이라 edge 끝이 bottom navigation bar와 떨어져 보이지 않고, 흰 틈을 막기 위해 기본 상태에서는 edge가 bar 쪽으로 살짝 겹칩니다.
+
+### Tooltip 스타일
+
+```tsx
+const tooltip: BottomTabTooltipState = {
+  anchorKey: 'chat',
+  text: '읽지 않은 {{새 메시지}} 확인',
+  backgroundColor: '#0F766E',
+  margin: {
+    horizontal: 12,
+  },
+  radius: {
+    topLeft: 16,
+    topRight: 16,
+    bottomLeft: 10,
+    bottomRight: 10,
+  },
+  edge: {
+    width: 20,
+    height: 10,
+    color: '#0F766E',
+  },
+  textStyle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  highlightTextStyle: {
+    color: '#A7F3D0',
+    fontWeight: '900',
+  },
+};
+```
+
+`margin`은 tooltip body가 navigation container 좌우 끝에 얼마나 가까이 갈 수 있는지를 정합니다. `number` 또는 `EdgeInsets` 형태를 사용할 수 있으며, tooltip 위치 계산에는 `left`, `right`, `start`, `end`, `horizontal` 값이 반영됩니다. margin을 크게 주어 body가 안쪽으로 밀려도 edge는 anchor tab item 중앙을 계속 가리킵니다.
+
+margin이 과도하게 큰 경우에는 tooltip body가 지나치게 좁아지지 않도록 내부에서 안전한 최대값으로 자동 보정됩니다. 이때도 edge 위치는 margin을 따라 이동하지 않고 anchor 중앙을 유지합니다.
+
+`gap`은 tooltip edge 끝과 bottom navigation bar 사이의 거리입니다. 기본값은 `0`이며, 필요할 때만 `gap: 8`처럼 띄울 수 있습니다. `gap: 0`에서는 edge가 bar와 분리되어 보이지 않도록 1px 정도 겹쳐 렌더링됩니다. `edge.offsetX`는 anchor 중앙을 기준으로 tail을 좌우로 의도적으로 옮기고 싶을 때만 사용하세요.
+
+`{{}}` 안의 텍스트는 `highlightTextStyle`이 적용되고, 나머지 텍스트는 `textStyle`이 적용됩니다.
+
+```tsx
+text: '{{5만원}}할인(추가{{10%}}할인)';
+```
+
+위 문구에서 `5만원`, `10%`는 같은 강조 style이고, `할인`, `(추가`, `할인)`은 일반 style입니다. 중괄호 문법이 깨진 문구는 crash 없이 전체를 일반 텍스트로 표시합니다.
+
+### Tooltip 닫기
+
+Tooltip 닫기는 controlled 방식입니다. component는 닫기 요청만 보내며, 실제 숨김 처리는 parent가 `tooltip={null}`로 반영합니다.
+
+```tsx
+const tooltip: BottomTabTooltipState = {
+  anchorKey: 'chat',
+  text: '읽지 않은 {{새 메시지}} 확인',
+  closeButton: {
+    accessibilityLabel: 'Close promotion tooltip',
+    color: '#FFFFFF',
+    icon: {
+      type: 'svg',
+      component: CloseIcon,
+    },
+    size: 15,
+  },
+};
+
+<BottomNavigationTab
+  items={items}
+  tooltip={tooltip}
+  onTooltipCloseRequest={({ reason }) => {
+    console.log(reason); // 'closeButton' | 'autoClose'
+    setTooltip(null);
+  }}
+/>;
+```
+
+`closeButton: true`를 넘기면 기본 close icon이 표시됩니다. 다른 icon을 쓰고 싶다면 `closeButton.icon`에 `svg`, `image`, `custom` icon을 넘기면 됩니다. `color`와 `size`는 기본 icon, SVG icon, custom render state에 전달되며, image icon은 기본적으로 `color`가 tint로 적용됩니다.
+
+자동 닫기도 같은 방식으로 동작합니다.
+
+```tsx
+const tooltip: BottomTabTooltipState = {
+  anchorKey: 'profile',
+  text: '{{2.5초}} 뒤 자동 닫힘',
+  autoCloseMs: 2500,
+};
+```
+
+수동 닫기는 parent state에서 직접 `setTooltip(null)`을 호출하면 됩니다.
+
+### Tooltip Animation
+
+기본값은 animation 없음입니다.
+
+```tsx
+const tooltip: BottomTabTooltipState = {
+  anchorKey: 'promo',
+  text: '{{이벤트}} 진행 중',
+  animation: 'slideUp',
+};
+```
+
+enter/exit animation을 다르게 줄 수도 있습니다.
+
+```tsx
+const tooltip: BottomTabTooltipState = {
+  anchorKey: 'promo',
+  text: '{{이벤트}} 진행 중',
+  animation: {
+    enter: 'scale',
+    exit: {
+      opacity: 0,
+      scale: 0.96,
+      translateY: 6,
+      duration: 140,
+    },
+  },
+};
+```
+
 ## Animation
 
 기본값은 animation 없음입니다.
@@ -454,15 +607,21 @@ npx expo install react-native-svg
 | `radius` | `number \| CornerRadius` | container corner radius |
 | `backgroundColor` | `string` | container background color |
 | `animation` | `'none' \| BottomTabAnimationConfig` | active/inactive transition |
+| `tooltip` | `BottomTabTooltipState \| null` | controlled tooltip state |
+| `onTooltipPress` | `(payload) => void` | tooltip 선택 callback |
+| `onTooltipCloseRequest` | `(payload) => void` | close button/auto close 닫기 요청 |
 | `doublePressDelay` | `number` | double press 감지 시간 |
 
 ## 검증 방법
 
 ```bash
 npm run typecheck
+npm test
 npm run build
 cd example
 npm install
+npm run typecheck
+npx expo install --check
 npx expo start
 ```
 
@@ -471,4 +630,4 @@ npx expo start
 - 5개 이하의 tab item이 정상 렌더링됩니다.
 - 6개 이상의 item을 넘기면 명확한 error가 발생합니다.
 - `png`, `webp`, `svg`, custom icon이 렌더링됩니다.
-- active/inactive style, red dot, animation, press callback이 동작합니다.
+- active/inactive style, red dot, tooltip, animation, press callback이 동작합니다.
