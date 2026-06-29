@@ -26,6 +26,13 @@ const DEFAULT_ANIMATION: ResolvedAnimation = {
 };
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
+/**
+ * active 상태 변화에 맞춰 tab item의 opacity/scale/translateY animated style을 반환합니다.
+ *
+ * @param active 현재 item의 active 여부입니다.
+ * @param config tab selection animation 설정입니다. `'none'`이면 값을 즉시 기본 상태로 되돌립니다.
+ * @returns icon/text wrapper에 바로 전달할 수 있는 animated style입니다.
+ */
 export function useTabAnimation(
   active: boolean,
   config: BottomTabAnimationConfig | undefined,
@@ -113,6 +120,13 @@ export function useTabAnimation(
   );
 }
 
+/**
+ * animation preset 또는 custom object를 실제 Animated target 값으로 변환합니다.
+ *
+ * @remarks
+ * inactive preset을 생략하면 opacity/scale/translateY가 기본 상태로 돌아갑니다. active preset을
+ * 생략한 상태에서 animation config가 있으면 active 전환은 `scale` preset을 기본으로 사용합니다.
+ */
 function resolvePreset(
   preset: BottomTabAnimationPreset | undefined,
   active: boolean,

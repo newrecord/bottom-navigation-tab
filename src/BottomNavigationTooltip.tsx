@@ -31,18 +31,28 @@ import { parseTooltipText } from './utils/tooltipText';
 import { cornerRadiusToStyle } from './utils/style';
 
 type BottomNavigationTooltipProps = {
+  /** bottom navigation container width입니다. body clamp 계산에 사용합니다. */
   containerWidth: number;
+  /** tab item별 layout입니다. `tooltip.anchorKey`의 anchor center 계산에 사용합니다. */
   itemLayouts: Record<string, LayoutRectangle | undefined>;
+  /** anchor item 검색과 callback payload 생성을 위한 item 목록입니다. */
   items: readonly BottomTabItem[];
+  /** close button 또는 auto close 조건에서 호출할 close request callback입니다. */
   onCloseRequest?: (payload: BottomTabTooltipClosePayload) => void;
+  /** tooltip body press callback입니다. */
   onPress?: (payload: BottomTabTooltipPressPayload) => void;
+  /** controlled tooltip state입니다. `null`이면 tooltip을 숨깁니다. */
   tooltip?: BottomTabTooltipState | null;
 };
 
 type TooltipMotion = {
+  /** animation duration입니다. */
   duration: number;
+  /** 목표 opacity입니다. */
   opacity: number;
+  /** 목표 scale입니다. */
   scale: number;
+  /** 목표 translateY입니다. */
   translateY: number;
 };
 
@@ -91,6 +101,14 @@ const VISIBLE_MOTION: TooltipMotion = {
   translateY: 0,
 };
 
+/**
+ * Bottom navigation tab 위에 표시되는 controlled tooltip layer입니다.
+ *
+ * @remarks
+ * Tooltip은 parent가 `tooltip` prop으로 노출 여부를 제어합니다. 내부에서는 exit animation을
+ * 처리하기 위해 `renderedTooltip`을 잠시 보관하지만, close button/auto close는 항상
+ * `onCloseRequest`만 호출하고 실제 닫힘은 parent state 변경에 맡깁니다.
+ */
 export function BottomNavigationTooltip({
   containerWidth,
   itemLayouts,
@@ -113,8 +131,20 @@ export function BottomNavigationTooltip({
   }).current;
   const currentTooltipRef = useRef<BottomTabTooltipState | null>(tooltip ?? null);
   const renderedTooltipRef = useRef<BottomTabTooltipState | null>(renderedTooltip);
+  const itemsRef = useRef(items);
+  const onCloseRequestRef = useRef(onCloseRequest);
   const exitingRef = useRef(false);
+  const tooltipLifecycleKey = getTooltipLifecycleKey(tooltip);
 
+  currentTooltipRef.current = tooltip ?? null;
+  itemsRef.current = items;
+  onCloseRequestRef.current = onCloseRequest;
+
+  /**
+   * timer callback과 exit animation callback이 최신 controlled value를 읽을 수 있도록 ref를
+   * 유지합니다. dependency array에 tooltip object 전체를 넣으면 inline object rerender마다
+   * auto close timer가 재시작되므로 lifecycle key와 ref를 분리합니다.
+   */
   useEffect(() => {
     currentTooltipRef.current = tooltip ?? null;
   }, [tooltip]);
@@ -123,12 +153,24 @@ export function BottomNavigationTooltip({
     renderedTooltipRef.current = renderedTooltip;
   }, [renderedTooltip]);
 
+  /**
+   * tooltip lifecycle을 관리합니다.
+   *
+   * 같은 lifecycle key에서는 content/style 업데이트만 반영하고 layout reset과 enter animation은
+   * 재시작하지 않습니다. `tooltip=null`이 되면 exit animation이 끝난 뒤 DOM에서 제거합니다.
+   */
   useEffect(() => {
     if (tooltip) {
-      exitingRef.current = false;
-      setTooltipLayout({ height: 0, width: 0 });
+      const previousLifecycleKey = getTooltipLifecycleKey(renderedTooltipRef.current);
+      const lifecycleChanged = tooltipLifecycleKey !== previousLifecycleKey;
+
+      if (lifecycleChanged || exitingRef.current) {
+        exitingRef.current = false;
+        setTooltipLayout({ height: 0, width: 0 });
+        runEnterAnimation(animatedValues, tooltip.animation);
+      }
+
       setRenderedTooltip(tooltip);
-      runEnterAnimation(animatedValues, tooltip.animation);
       return;
     }
 
@@ -145,31 +187,51 @@ export function BottomNavigationTooltip({
 
       exitingRef.current = false;
     });
-  }, [animatedValues, tooltip]);
+  }, [animatedValues, tooltip, tooltipLifecycleKey]);
 
+  /**
+   * auto close timer는 lifecycle key 기준으로 한 번만 시작합니다.
+   *
+   * @remarks
+   * parent가 매 render마다 새 tooltip object를 만들어도 `id`, `anchorKey`, `text`가 같으면
+   * 같은 timer가 유지됩니다. timer가 만료되는 시점에는 ref에서 최신 tooltip과 callback을 읽어
+   * style/content 업데이트가 payload에 반영되도록 합니다.
+   */
   useEffect(() => {
     if (!tooltip?.autoCloseMs || tooltip.autoCloseMs <= 0) {
       return undefined;
     }
 
-    const anchor = findAnchor(items, tooltip.anchorKey);
+    const lifecycleKey = tooltipLifecycleKey;
+    const anchor = findAnchor(itemsRef.current, tooltip.anchorKey);
     if (!anchor) {
       return undefined;
     }
 
     const timer = setTimeout(() => {
-      onCloseRequest?.({
-        anchorIndex: anchor.index,
-        anchorItem: anchor.item,
+      const latestTooltip = currentTooltipRef.current;
+
+      if (!latestTooltip || getTooltipLifecycleKey(latestTooltip) !== lifecycleKey) {
+        return;
+      }
+
+      const latestAnchor = findAnchor(itemsRef.current, latestTooltip.anchorKey);
+      if (!latestAnchor) {
+        return;
+      }
+
+      onCloseRequestRef.current?.({
+        anchorIndex: latestAnchor.index,
+        anchorItem: latestAnchor.item,
         reason: 'autoClose',
-        tooltip,
+        tooltip: latestTooltip,
       });
     }, tooltip.autoCloseMs);
 
     return () => {
       clearTimeout(timer);
     };
-  }, [items, onCloseRequest, tooltip]);
+  }, [tooltipLifecycleKey]);
 
   const anchor = renderedTooltip
     ? findAnchor(items, renderedTooltip.anchorKey)
@@ -290,10 +352,13 @@ export function BottomNavigationTooltip({
           styles.body,
           {
             backgroundColor,
-            maxWidth: tooltipMargin.maxWidth,
           },
           cornerRadiusToStyle(renderedTooltip.radius ?? DEFAULT_RADIUS),
           renderedTooltip.contentStyle,
+          {
+            // contentStyle이 큰 width/maxWidth를 지정해도 최종 안전 너비가 우선해야 합니다.
+            maxWidth: tooltipMargin.maxWidth,
+          },
         ]}
         testID={renderedTooltip.testID}
       >
@@ -370,6 +435,13 @@ export function BottomNavigationTooltip({
   );
 }
 
+/**
+ * tooltip margin 입력에서 좌우 값만 추출합니다.
+ *
+ * @remarks
+ * RTL 환경에서는 `start`/`end`를 물리적인 left/right로 바꿔 계산합니다. tooltip의 세로 위치는
+ * `gap`이 담당하므로 `top`/`bottom`/`vertical`은 이 계산에서 사용하지 않습니다.
+ */
 function resolveTooltipHorizontalMargin(value?: EdgeInsets) {
   if (value === undefined) {
     return {
@@ -396,10 +468,31 @@ function resolveTooltipHorizontalMargin(value?: EdgeInsets) {
   };
 }
 
+/** 음수 margin이 layout 계산을 뒤집지 않도록 0 이상으로 정규화합니다. */
 function normalizeMarginValue(value: number) {
   return Math.max(0, value);
 }
 
+/**
+ * tooltip의 enter/layout/auto close lifecycle을 구분하는 key를 만듭니다.
+ *
+ * @remarks
+ * object identity가 아니라 `id`, `anchorKey`, `text`를 기준으로 삼아 inline object rerender에
+ * animation과 timer가 흔들리지 않게 합니다.
+ */
+function getTooltipLifecycleKey(tooltip: BottomTabTooltipState | null | undefined) {
+  if (!tooltip) {
+    return null;
+  }
+
+  return [
+    tooltip.anchorKey,
+    tooltip.text,
+    tooltip.id === undefined ? 'no-id' : `${typeof tooltip.id}:${String(tooltip.id)}`,
+  ].join('\u0000');
+}
+
+/** anchorKey에 해당하는 item과 index를 찾습니다. */
 function findAnchor(items: readonly BottomTabItem[], anchorKey: string): Anchor | undefined {
   const index = items.findIndex((item) => item.key === anchorKey);
   const item = items[index];
@@ -411,6 +504,7 @@ function findAnchor(items: readonly BottomTabItem[], anchorKey: string): Anchor 
   return { index, item };
 }
 
+/** `closeButton` shorthand를 실제 렌더링에 필요한 값으로 정규화합니다. */
 function resolveCloseButton(
   closeButton: BottomTabTooltipState['closeButton'],
 ): ResolvedCloseButton | undefined {
@@ -435,6 +529,9 @@ function resolveCloseButton(
   };
 }
 
+/**
+ * tooltip close icon을 기본 X, image, SVG, custom renderer 중 하나로 렌더링합니다.
+ */
 function TooltipCloseIcon({
   anchor,
   closeButton,
@@ -479,11 +576,7 @@ function TooltipCloseIcon({
   }
 
   const flattenedIconStyle = StyleSheet.flatten(iconStyle);
-  const tintColor = flattenedIconStyle?.tintColor ?? color;
-
-  if (flattenedIconStyle) {
-    delete flattenedIconStyle.tintColor;
-  }
+  const { tintColor, ...iconStyleWithoutTint } = flattenedIconStyle ?? {};
 
   return (
     <Image
@@ -492,13 +585,14 @@ function TooltipCloseIcon({
       style={[
         styles.closeImageIcon,
         { height: size, width: size },
-        flattenedIconStyle,
+        iconStyleWithoutTint,
       ]}
-      tintColor={tintColor}
+      tintColor={tintColor ?? color}
     />
   );
 }
 
+/** 별도 icon이 없을 때 사용하는 기본 X icon입니다. */
 function DefaultCloseIcon({ color, size }: { color: string; size: number }) {
   const thickness = Math.max(2, size * 0.14);
   const lineWidth = size * 0.88;
@@ -547,6 +641,7 @@ function DefaultCloseIcon({ color, size }: { color: string; size: number }) {
   );
 }
 
+/** tooltip이 새 lifecycle로 나타날 때 enter animation을 실행합니다. */
 function runEnterAnimation(
   values: {
     opacity: Animated.Value;
@@ -566,6 +661,7 @@ function runEnterAnimation(
   animateMotion(values, VISIBLE_MOTION, hidden.duration);
 }
 
+/** tooltip이 parent state에서 `null`로 바뀐 뒤 unmount 전 exit animation을 실행합니다. */
 function runExitAnimation(
   values: {
     opacity: Animated.Value;
@@ -585,6 +681,7 @@ function runExitAnimation(
   animateMotion(values, hidden, hidden.duration, onComplete);
 }
 
+/** preset 또는 custom config를 hidden motion 값으로 변환합니다. */
 function resolveHiddenMotion(
   config: BottomTabTooltipAnimationConfig | undefined,
   phase: 'enter' | 'exit',
@@ -629,6 +726,7 @@ function resolveHiddenMotion(
   }
 }
 
+/** phase별 tooltip animation preset을 선택합니다. */
 function resolvePreset(
   config: BottomTabTooltipAnimationConfig | undefined,
   phase: 'enter' | 'exit',
@@ -648,6 +746,7 @@ function resolvePreset(
   return config as BottomTabTooltipAnimationPreset;
 }
 
+/** object config가 enter/exit phase map인지 판별합니다. */
 function isTooltipPhaseConfig(
   config: Exclude<BottomTabTooltipAnimationConfig, 'none' | string>,
 ): config is {
@@ -657,6 +756,7 @@ function isTooltipPhaseConfig(
   return 'enter' in config || 'exit' in config;
 }
 
+/** Animated.Value들을 지정 motion 값으로 즉시 설정합니다. */
 function setMotionValues(
   values: {
     opacity: Animated.Value;
@@ -670,6 +770,7 @@ function setMotionValues(
   values.translateY.setValue(motion.translateY);
 }
 
+/** opacity, scale, translateY를 같은 easing으로 병렬 실행합니다. */
 function animateMotion(
   values: {
     opacity: Animated.Value;

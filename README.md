@@ -1,18 +1,68 @@
 # React Native Bottom Navigation Tab
 
-React Native와 Expo 앱에서 사용할 수 있는 유연한 Bottom Navigation Tab component입니다.
+Expo와 React Native 앱에서 사용할 수 있는 controlled Bottom Navigation Tab component입니다.
 
 - 최대 5개의 tab item
-- icon + text, icon only, text only 구성
-- `png`, `webp`, `svg`, custom render icon 지원
-- active/inactive icon 및 text style
-- padding, margin, corner radius, background color
-- press, long press, double press callback
-- red dot notification
+- image, SVG, custom render icon
+- active/inactive style, red dot, tab animation
 - controlled promotion tooltip
-- optional tab selection animation
+- press, long press, double press callback
 
-자세한 사용법은 [docs/USAGE.md](./docs/USAGE.md)를 확인하세요.
+## 설치
+
+```bash
+npm install react-native-bottom-navigation-tab
+```
+
+SVG icon을 사용하는 경우 Expo SDK에 맞는 `react-native-svg`를 설치합니다.
+
+```bash
+npx expo install react-native-svg
+```
+
+## Minimal Example
+
+```tsx
+import { useState } from 'react';
+import { View } from 'react-native';
+import { BottomNavigationTab } from 'react-native-bottom-navigation-tab';
+
+export default function Screen() {
+  const [activeKey, setActiveKey] = useState('home');
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <BottomNavigationTab
+        activeKey={activeKey}
+        onChange={setActiveKey}
+        items={[
+          {
+            key: 'home',
+            label: 'Home',
+            icon: {
+              type: 'image',
+              source: require('./assets/home.png'),
+            },
+          },
+          {
+            key: 'profile',
+            label: 'Profile',
+            icon: {
+              type: 'image',
+              source: require('./assets/profile.webp'),
+            },
+          },
+        ]}
+      />
+    </View>
+  );
+}
+```
+
+## 문서
+
+- [사용 가이드](./docs/USAGE.md)
+- [API Reference](./docs/API_REFERENCE.md)
 
 ## Example App
 
@@ -20,10 +70,4 @@ React Native와 Expo 앱에서 사용할 수 있는 유연한 Bottom Navigation 
 cd example
 npm install
 npx expo start
-```
-
-SVG icon을 사용하는 경우 Expo 프로젝트에서 다음 명령으로 SDK에 맞는 버전을 맞추는 것을 권장합니다.
-
-```bash
-npx expo install react-native-svg
 ```

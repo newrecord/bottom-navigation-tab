@@ -1,22 +1,32 @@
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 import type { CornerRadius, EdgeInsets } from '../types';
 
+/** inactive image icon에 적용되는 기본 opacity입니다. */
 export const DEFAULT_INACTIVE_ICON_STYLE: ImageStyle = {
   opacity: 0.7,
 };
 
+/** active image icon에 적용되는 기본 opacity입니다. */
 export const DEFAULT_ACTIVE_ICON_STYLE: ImageStyle = {
   opacity: 1,
 };
 
+/** inactive label에 적용되는 기본 opacity입니다. */
 export const DEFAULT_INACTIVE_TEXT_STYLE: TextStyle = {
   opacity: 0.7,
 };
 
+/** active label에 적용되는 기본 opacity입니다. */
 export const DEFAULT_ACTIVE_TEXT_STYLE: TextStyle = {
   opacity: 1,
 };
 
+/**
+ * `EdgeInsets` 입력을 React Native padding/margin style object로 변환합니다.
+ *
+ * @param prop 변환할 style prefix입니다.
+ * @param value 숫자 또는 방향별 간격 값입니다.
+ */
 export function edgeInsetsToStyle(
   prop: 'padding' | 'margin',
   value?: EdgeInsets,
@@ -39,6 +49,9 @@ export function edgeInsetsToStyle(
   } as ViewStyle;
 }
 
+/**
+ * `CornerRadius` 입력을 React Native border radius style object로 변환합니다.
+ */
 export function cornerRadiusToStyle(value?: CornerRadius): ViewStyle | undefined {
   if (value === undefined) {
     return undefined;

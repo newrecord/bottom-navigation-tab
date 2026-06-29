@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "check:main": "node -e \"require('./dist/index.js')\"",
     "prebuild": "npm run clean",
     "prepack": "npm run build",
     "test": "jest",

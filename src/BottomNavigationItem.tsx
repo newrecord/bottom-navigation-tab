@@ -27,9 +27,13 @@ import {
 } from './utils/style';
 
 type BottomNavigationItemProps = {
+  /** 현재 item의 active 여부입니다. */
   active: boolean;
+  /** tab 상태 변화 animation 설정입니다. */
   animation?: BottomTabAnimationConfig;
+  /** double press 판정 시간입니다. */
   doublePressDelay: number;
+  /** parent에서 내려온 global style 묶음입니다. */
   globalStyles: Pick<
     BottomNavigationTabProps,
     | 'activeIconStyle'
@@ -40,11 +44,17 @@ type BottomNavigationItemProps = {
     | 'inactiveTextStyle'
     | 'itemStyle'
   >;
+  /** 기본 icon size입니다. */
   iconSize: number;
+  /** icon과 label 사이 세로 간격입니다. */
   iconTextGap: number;
+  /** item index입니다. */
   index: number;
+  /** 렌더링할 tab item입니다. */
   item: BottomTabItem;
+  /** tooltip anchor 계산을 위해 item layout을 parent에 전달합니다. */
   onLayout?: (key: string, index: number, layout: LayoutRectangle) => void;
+  /** item selection을 parent에 위임합니다. */
   onSelect: (
     item: BottomTabItem,
     index: number,
@@ -52,6 +62,13 @@ type BottomNavigationItemProps = {
   ) => void;
 };
 
+/**
+ * tab item 하나를 Pressable로 렌더링하고 press/long press/double press를 처리합니다.
+ *
+ * @remarks
+ * `onChange`는 parent인 `BottomNavigationTab`에서 처리하고, item 고유 callback은 여기에서
+ * 호출합니다. disabled item은 모든 interaction과 selection change를 막습니다.
+ */
 export function BottomNavigationItem({
   active,
   animation,
@@ -206,6 +223,9 @@ export function BottomNavigationItem({
   );
 }
 
+/**
+ * active/inactive 전용 icon이 일부만 제공되어도 가능한 icon을 찾아 렌더링합니다.
+ */
 function resolveIcon(item: BottomTabItem, active: boolean): BottomTabIconSource | undefined {
   if (active) {
     return item.activeIcon ?? item.icon ?? item.inactiveIcon;
@@ -214,6 +234,9 @@ function resolveIcon(item: BottomTabItem, active: boolean): BottomTabIconSource 
   return item.inactiveIcon ?? item.icon ?? item.activeIcon;
 }
 
+/**
+ * red dot shorthand를 실제 렌더링 값으로 정규화합니다.
+ */
 function resolveRedDot(redDot: BottomTabItem['redDot']) {
   if (!redDot) {
     return undefined;
@@ -232,6 +255,9 @@ function resolveRedDot(redDot: BottomTabItem['redDot']) {
   };
 }
 
+/**
+ * SVG/custom icon에 같은 색상을 전달하기 위해 image style의 `tintColor`만 문자열로 추출합니다.
+ */
 function extractTintColor(style: unknown): string | undefined {
   const flattened = StyleSheet.flatten(style as StyleProp<ImageStyle>);
 

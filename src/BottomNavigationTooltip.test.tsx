@@ -152,6 +152,57 @@ describe('BottomNavigationTooltip', () => {
     );
   });
 
+  it('closeButton image icon style 원본을 변경하지 않는다', async () => {
+    const iconStyle = {
+      opacity: 0.8,
+      tintColor: '#123456',
+    };
+
+    await render(
+      <BottomNavigationTooltip
+        containerWidth={240}
+        itemLayouts={itemLayouts}
+        items={items}
+        tooltip={{
+          ...tooltip,
+          closeButton: {
+            icon: {
+              source: { uri: 'close-icon' },
+              type: 'image',
+            },
+            iconStyle,
+          },
+        }}
+      />,
+    );
+
+    expect(iconStyle).toEqual({
+      opacity: 0.8,
+      tintColor: '#123456',
+    });
+  });
+
+  it('contentStyle이 큰 width를 지정해도 safe maxWidth를 마지막 style로 유지한다', async () => {
+    const { getByTestId } = await render(
+      <BottomNavigationTooltip
+        containerWidth={240}
+        itemLayouts={itemLayouts}
+        items={items}
+        tooltip={{
+          ...tooltip,
+          contentStyle: {
+            maxWidth: 9999,
+            width: 9999,
+          },
+        }}
+      />,
+    );
+
+    const style = getByTestId('promo-tooltip').props.style;
+
+    expect(style[style.length - 1]).toEqual({ maxWidth: 232 });
+  });
+
   it('autoCloseMs 만료 시 autoClose reason으로 닫기 요청을 보낸다', async () => {
     jest.useFakeTimers();
     const onCloseRequest = jest.fn();
@@ -166,13 +217,117 @@ describe('BottomNavigationTooltip', () => {
       />,
     );
 
-    await act(async () => {
+    await act(() => {
       jest.advanceTimersByTime(1000);
     });
 
     expect(onCloseRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         reason: 'autoClose',
+      }),
+    );
+  });
+
+  it('inline tooltip object가 rerender되어도 autoClose timer를 재시작하지 않는다', async () => {
+    jest.useFakeTimers();
+    const onCloseRequest = jest.fn();
+    const makeTooltip = (backgroundColor: string): BottomTabTooltipState => ({
+      ...tooltip,
+      autoCloseMs: 1000,
+      backgroundColor,
+    });
+    const { rerender } = await render(
+      <BottomNavigationTooltip
+        containerWidth={240}
+        itemLayouts={itemLayouts}
+        items={items}
+        onCloseRequest={onCloseRequest}
+        tooltip={makeTooltip('#111827')}
+      />,
+    );
+
+    await act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    await act(() => {
+      rerender(
+        <BottomNavigationTooltip
+          containerWidth={240}
+          itemLayouts={itemLayouts}
+          items={items}
+          onCloseRequest={onCloseRequest}
+          tooltip={makeTooltip('#0F766E')}
+        />,
+      );
+    });
+    await act(() => {
+      jest.advanceTimersByTime(499);
+    });
+
+    expect(onCloseRequest).not.toHaveBeenCalled();
+
+    await act(() => {
+      jest.advanceTimersByTime(1);
+    });
+
+    expect(onCloseRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'autoClose',
+        tooltip: expect.objectContaining({
+          backgroundColor: '#0F766E',
+        }),
+      }),
+    );
+  });
+
+  it('tooltip id가 바뀌면 새 tooltip으로 보고 autoClose timer를 다시 시작한다', async () => {
+    jest.useFakeTimers();
+    const onCloseRequest = jest.fn();
+    const makeTooltip = (id: string): BottomTabTooltipState => ({
+      ...tooltip,
+      autoCloseMs: 1000,
+      id,
+    });
+    const { rerender } = await render(
+      <BottomNavigationTooltip
+        containerWidth={240}
+        itemLayouts={itemLayouts}
+        items={items}
+        onCloseRequest={onCloseRequest}
+        tooltip={makeTooltip('first')}
+      />,
+    );
+
+    await act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    await act(() => {
+      rerender(
+        <BottomNavigationTooltip
+          containerWidth={240}
+          itemLayouts={itemLayouts}
+          items={items}
+          onCloseRequest={onCloseRequest}
+          tooltip={makeTooltip('second')}
+        />,
+      );
+    });
+    await act(() => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(onCloseRequest).not.toHaveBeenCalled();
+
+    await act(() => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(onCloseRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'autoClose',
+        tooltip: expect.objectContaining({
+          id: 'second',
+        }),
       }),
     );
   });

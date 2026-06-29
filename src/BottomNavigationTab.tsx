@@ -20,6 +20,19 @@ const DEFAULT_ICON_TEXT_GAP = 4;
 const DEFAULT_ICON_SIZE = 24;
 const DEFAULT_DOUBLE_PRESS_DELAY = 300;
 
+/**
+ * Bottom Navigation Tab의 최상위 runtime 구현입니다.
+ *
+ * @remarks
+ * bar container와 tooltip layer를 같은 root 안에서 분리해 tooltip overflow가 bar radius나
+ * padding에 의해 잘리지 않도록 합니다. 선택 상태는 `activeKey` 존재 여부에 따라 controlled
+ * 또는 uncontrolled로 동작합니다.
+ *
+ * @example
+ * ```tsx
+ * <BottomNavigationTab items={items} activeKey={activeKey} onChange={setActiveKey} />
+ * ```
+ */
 export function BottomNavigationTab({
   accessibilityLabel,
   activeIconStyle,
@@ -79,6 +92,10 @@ export function BottomNavigationTab({
     setContainerWidth(event.nativeEvent.layout.width);
   }, []);
 
+  /**
+   * Tooltip이 anchor tab의 실제 중앙을 계산할 수 있도록 item별 layout을 저장합니다.
+   * 같은 layout이면 state를 유지해 불필요한 rerender를 줄입니다.
+   */
   const handleItemLayout = useCallback(
     (key: string, _index: number, layout: LayoutRectangle) => {
       setItemLayouts((prev) => {
