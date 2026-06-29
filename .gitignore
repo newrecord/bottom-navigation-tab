@@ -1,0 +1,65 @@
+# 의존성
+node_modules/
+**/node_modules/
+.pnp
+.pnp.*
+
+# 빌드 및 패키징 산출물
+dist/
+build/
+lib/
+web-build/
+*.tgz
+*.tsbuildinfo
+
+# Expo 및 Metro 캐시
+.expo/
+.expo-shared/
+.metro-cache/
+.react-native/
+
+# 테스트 및 품질 검사 산출물
+coverage/
+.nyc_output/
+
+# 로그
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 환경 변수 및 로컬 설정
+.env
+.env.*
+!.env.example
+!.env.sample
+local.properties
+android/local.properties
+
+# Expo/RN native prebuild 산출물
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+ios/Pods/
+ios/build/
+ios/DerivedData/
+ios/*.xcworkspace
+
+# 인증서 및 배포용 민감 파일
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# OS 및 에디터 파일
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
